@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Gantt Chart</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d0f14'/%3E%3Crect x='6' y='8' width='12' height='4' rx='2' fill='%234f9cf9'/%3E%3Crect x='6' y='14' width='18' height='4' rx='2' fill='%232dd4a0'/%3E%3Crect x='6' y='20' width='10' height='4' rx='2' fill='%23f5a623'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<script>
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║           PROJECT CONFIG — EDIT ONLY THIS SECTION           ║
+   ║  Naya project start karo: sirf yahan data update karo,      ║
+   ║  baaki sab automatically build ho jaata hai.                ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+
+const PROJECT = {
+
+  /* ── Basic Info ─────────────────────────── */
+  title:      "FastAPI Full-Stack Project",
+  startLabel: "Apr 30, 2026",
+  endLabel:   "May 26, 2026",
+  totalDays:  26,           // endDate - startDate in days
+
+  /* ── Date ticks on timeline header ─────── */
+  ticks: [
+    { day: 0,  label: "Apr 30" },
+    { day: 7,  label: "May 7"  },
+    { day: 14, label: "May 14" },
+    { day: 21, label: "May 21" },
+    { day: 26, label: "May 26" },
+  ],
+
+  /* ── Phases & Tasks ─────────────────────
+     color:  hex color for this phase
+     range:  display string for date range
+     tasks:  array of task objects
+       n:      task number (must be unique)
+       name:   full task name
+       ts:     reference (video time, link, etc.)
+       s:      start day (from day 0)
+       e:      end day
+       status: "upcoming" | "active" | "done"
+  ─────────────────────────────────────────── */
+  phases: [
+    {
+      title: "Week 1 — Infrastructure & Data Modeling",
+      color: "#4f9cf9",
+      range: "Apr 30 – May 6",
+      tasks: [
+        { n:1,  name: "Env provisioning & dependency locking",          ts: "00:18:11", s: 0,     e: 2.33,  status: "active"   },
+        { n:2,  name: "Relational schema design & SQLModel impl.",      ts: "00:30:09", s: 2.33,  e: 4.67,  status: "upcoming" },
+        { n:3,  name: "DB engine connection & async session mgmt",      ts: "00:45:32", s: 4.67,  e: 7,     status: "upcoming" },
+      ]
+    },
+    {
+      title: "Week 2 — Microservices & AI Pipeline",
+      color: "#2dd4a0",
+      range: "May 7 – May 13",
+      tasks: [
+        { n:4,  name: "CDN & storage service (ImageKit) integration",   ts: "00:48:49", s: 7,     e: 9.33,  status: "upcoming" },
+        { n:5,  name: "Async AI generation engine (OpenAI) setup",      ts: "00:58:33", s: 9.33,  e: 11.67, status: "upcoming" },
+        { n:6,  name: "Generator manager & background worker queue",    ts: "01:11:32", s: 11.67, e: 14,    status: "upcoming" },
+      ]
+    },
+    {
+      title: "Week 3 — Core API Routing & Real-Time Telemetry",
+      color: "#f5a623",
+      range: "May 14 – May 20",
+      tasks: [
+        { n:7,  name: "REST API endpoints & Pydantic schema validation", ts: "01:40:03", s: 14,    e: 16.33, status: "upcoming" },
+        { n:8,  name: "Server-sent events (SSE) streaming pipeline",    ts: "02:07:45", s: 16.33, e: 18.67, status: "upcoming" },
+        { n:9,  name: "FastAPI assembly & CORS middleware config",       ts: "02:28:24", s: 18.67, e: 21,    status: "upcoming" },
+      ]
+    },
+    {
+      title: "Week 4 — Client Integration & Production Hardening",
+      color: "#f07050",
+      range: "May 21 – May 26",
+      tasks: [
+        { n:10, name: "React client init & Vite API proxy setup",        ts: "02:36:33", s: 21,    e: 22.67, status: "upcoming" },
+        { n:11, name: "EventSource listeners & E2E integration",         ts: "02:50:02", s: 22.67, e: 24.33, status: "upcoming" },
+        { n:12, name: "Production polish — error handling & edge cases", ts: "02:56:43", s: 24.33, e: 26,    status: "upcoming" },
+      ]
+    },
+  ],
+
+};
+/* ══════════════════════════════════════════════════════════════
+   END OF CONFIG — do not edit below unless you know JS/CSS
+   ══════════════════════════════════════════════════════════════ */
+</script>
+
+<style>
+:root {
+  --bg:     #0d0f14;
+  --bg2:    #13161e;
+  --bg3:    #1a1e28;
+  --border: rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.13);
+  --text:   #e0e4f0;
+  --text2:  #7c8299;
+  --text3:  #444a60;
+  --r:      10px;
+  --r-sm:   6px;
+  --font:   'Inter', system-ui, sans-serif;
+  --mono:   'JetBrains Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 32px 28px 64px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Page header ── */
+.page-hdr {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 26px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page-title { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.page-meta  { font-size: 12px; color: var(--text2); margin-top: 5px; font-family: var(--mono); }
+.hdr-right  { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 13px; border-radius: 20px; font-size: 11.5px;
+  font-weight: 500; border: 1px solid;
+}
+.pill-active {
+  background: rgba(79,156,249,.1);
+  border-color: rgba(79,156,249,.25);
+  color: #4f9cf9;
+}
+.pulse {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #4f9cf9; animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.btn-reset {
+  background: rgba(255,255,255,.04);
+  border: 1px solid var(--border2);
+  color: var(--text2);
+  padding: 5px 13px; border-radius: var(--r-sm);
+  font-size: 12px; font-weight: 500;
+  cursor: pointer; font-family: var(--font);
+  transition: all .15s;
+}
+.btn-reset:hover { background: rgba(255,255,255,.08); color: var(--text); }
+
+/* ── Stat cards ── */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 11px;
+  margin-bottom: 22px;
+}
+@media(max-width:580px){ .stats { grid-template-columns: repeat(2,1fr); } }
+.sc {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color .2s, transform .15s;
+}
+.sc:hover { border-color: var(--border2); transform: translateY(-1px); }
+.sc-acc  { position: absolute; left:0; top:0; bottom:0; width:3px; }
+.sc-lbl  { font-size: 11px; font-weight: 500; color: var(--text2); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
+.sc-val  { font-size: 22px; font-weight: 600; color: var(--text); line-height: 1; transition: color .3s; }
+.sc-val span { font-size: 13px; font-weight: 400; color: var(--text2); }
+.sc-sub  { font-size: 11px; color: var(--text3); margin-top: 5px; min-height: 15px; transition: all .2s; }
+
+/* ── Board ── */
+.board {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.th { display: flex; background: var(--bg3); border-bottom: 1px solid var(--border); }
+.th-l {
+  width: 256px; flex-shrink: 0;
+  padding: 10px 16px;
+  font-size: 11px; font-weight: 500; color: var(--text2);
+  border-right: 1px solid var(--border);
+  display: flex; align-items: center; gap: 7px;
+  letter-spacing: .05em; text-transform: uppercase;
+}
+.th-r { flex: 1; position: relative; height: 38px; }
+.dt {
+  position: absolute; top:0; height:100%;
+  display: flex; flex-direction: column; align-items: center;
+  transform: translateX(-50%);
+}
+.dt-line { width:1px; height:7px; background:var(--border2); margin-top:6px; }
+.dt-lbl  { font-size: 10.5px; font-weight: 500; color: var(--text2); white-space: nowrap; margin-top: 3px; font-family: var(--mono); }
+
+/* ── Phase header ── */
+.ph-hdr {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.ph-dot   { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.ph-name  { font-size: 12px; font-weight: 500; }
+.ph-prog  { font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 20px; border: 1px solid; transition: all .3s; }
+.ph-range { font-size: 10.5px; color: var(--text2); margin-left: auto; font-family: var(--mono); }
+
+/* ── Task row ── */
+.tr {
+  display: flex; align-items: stretch;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer; transition: background .1s;
+  user-select: none;
+}
+.tr:last-child { border-bottom: none; }
+.tr:hover { background: rgba(255,255,255,.025); }
+.tr:active { opacity: .8; }
+
+.ti {
+  width: 256px; flex-shrink: 0;
+  padding: 9px 16px;
+  border-right: 1px solid var(--border);
+  display: flex; gap: 9px; align-items: flex-start;
+}
+.tn   { font-size: 11px; color: var(--text3); font-weight: 500; padding-top:1px; min-width:16px; font-family: var(--mono); }
+.tw   { flex:1; min-width:0; }
+.tname { font-size: 12.5px; font-weight: 500; color: var(--text); line-height: 1.35; transition: color .2s, opacity .2s; }
+.tmeta { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.tts   { font-size: 10px; color: var(--text3); font-family: var(--mono); }
+
+.tbadge {
+  font-size: 10px; font-weight: 500;
+  padding: 2px 7px; border-radius: 20px;
+  border: 1px solid;
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: all .2s;
+}
+.bdot { width: 5px; height: 5px; border-radius: 50%; display:inline-block; }
+
+/* ── Timeline ── */
+.tl { flex:1; position:relative; min-height:46px; }
+.wk-sep    { position:absolute; top:0; bottom:0; width:1px; background:var(--border); z-index:1; pointer-events:none; }
+.today-line{ position:absolute; top:0; bottom:0; width:2px; background:#f06060; z-index:5; pointer-events:none; }
+.today-lbl {
+  position:absolute; top:50%; transform:translateY(-50%) translateX(5px);
+  font-size:10px; font-weight:600; color:#f06060;
+  background:var(--bg2); border:1px solid rgba(240,96,96,.3);
+  padding:2px 6px; border-radius:4px; font-family:var(--mono);
+  white-space:nowrap;
+}
+.deadline-side { position:absolute; top:0; bottom:0; right:0; width:2px; border-right:2px dashed #f07050; z-index:5; pointer-events:none; }
+.deadline-lbl  {
+  position:absolute; top:50%; right:6px; transform:translateY(-50%);
+  font-size:10px; font-weight:600; color:#f07050;
+  background:var(--bg2); border:1px solid rgba(240,112,80,.3);
+  padding:2px 6px; border-radius:4px; font-family:var(--mono);
+  white-space:nowrap;
+}
+
+.bar {
+  position:absolute; top:50%; transform:translateY(-50%);
+  height:20px; border-radius:5px; z-index:2; overflow:hidden;
+  border:1px solid; transition:border-color .3s, background .3s, filter .15s;
+  animation:barIn .45s ease forwards;
+}
+.bar:hover { filter:brightness(1.25); }
+@keyframes barIn { from{transform:translateY(-50%) scaleX(.5)} to{transform:translateY(-50%) scaleX(1)} }
+.bar-fill {
+  height:100%; border-radius:5px;
+  transition: width .65s cubic-bezier(.4,0,.2,1), background .3s;
+}
+.done-strike { text-decoration: line-through; opacity: .4; }
+
+/* ── Progress bar ── */
+.prog-wrap {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 13px 16px; margin-bottom: 14px;
+}
+.prog-meta { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.prog-meta-lbl { font-size: 12px; font-weight:500; color:var(--text2); }
+.prog-meta-val { font-size: 12px; font-weight:500; color:var(--text); font-family:var(--mono); }
+.prog-bar-outer { height:5px; background:rgba(255,255,255,.05); border-radius:3px; overflow:hidden; }
+.prog-bar-inner { height:5px; border-radius:3px; transition:width .65s cubic-bezier(.4,0,.2,1), background .4s; }
+
+/* ── Footer ── */
+.footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.hint   { font-size: 11.5px; color:var(--text3); font-style:italic; }
+.legend { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.li     { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text2); }
+.li-sq  { width:10px; height:10px; border-radius:2px; display:inline-block; }
+
+/* ── Confetti ── */
+.cp { position:fixed;width:8px;height:8px;border-radius:2px;pointer-events:none;z-index:9999;animation:fall 2.5s ease-in forwards; }
+@keyframes fall { 0%{opacity:1;transform:translateY(0) rotate(0)} 100%{opacity:0;transform:translateY(100vh) rotate(720deg)} }
+</style>
+</head>
+<body>
+
+<!-- ── Page ─────────────────────────────── -->
+<div class="page-hdr">
+  <div>
+    <div class="page-title" id="pageTitle"></div>
+    <div class="page-meta"  id="pageMeta"></div>
+  </div>
+  <div class="hdr-right">
+    <div class="pill pill-active"><div class="pulse"></div>Project Active</div>
+    <button class="btn-reset" onclick="resetAll()">↺ Reset</button>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats">
+  <div class="sc"><div class="sc-acc" style="background:#2dd4a0"></div><div class="sc-lbl">Completed</div><div class="sc-val" id="s-done">0<span> / 0</span></div><div class="sc-sub" id="s-done-sub">No tasks done yet</div></div>
+  <div class="sc"><div class="sc-acc" style="background:#f5a623"></div><div class="sc-lbl">In Progress</div><div class="sc-val" id="s-active">0<span> tasks</span></div><div class="sc-sub" id="s-active-sub">—</div></div>
+  <div class="sc"><div class="sc-acc" style="background:#4f9cf9"></div><div class="sc-lbl">Active Phase</div><div class="sc-val" id="s-phase">1<span> of 0</span></div><div class="sc-sub" id="s-phase-sub">—</div></div>
+  <div class="sc"><div class="sc-acc" style="background:#f06060"></div><div class="sc-lbl">Progress</div><div class="sc-val" id="s-pct">0<span>%</span></div><div class="sc-sub" id="s-pct-sub">Just started</div></div>
+</div>
+
+<!-- Board -->
+<div class="board">
+  <div class="th">
+    <div class="th-l">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+        <rect x="1" y="2"   width="11" height="1.5" rx=".75" fill="#7c8299"/>
+        <rect x="1" y="5.8" width="8"  height="1.5" rx=".75" fill="#7c8299"/>
+        <rect x="1" y="9.5" width="10" height="1.5" rx=".75" fill="#7c8299"/>
+      </svg>
+      Task / Reference
+    </div>
+    <div class="th-r" id="dateHeader"></div>
+  </div>
+  <div id="ganttBody"></div>
+</div>
+
+<!-- Progress -->
+<div class="prog-wrap">
+  <div class="prog-meta">
+    <span class="prog-meta-lbl">Overall project completion</span>
+    <span class="prog-meta-val" id="progLabel">0 / 0 tasks complete</span>
+  </div>
+  <div class="prog-bar-outer">
+    <div class="prog-bar-inner" id="overallBar" style="width:0%;background:#4f9cf9"></div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <div class="hint">Click any task row to cycle: Upcoming → In Progress → Complete</div>
+  <div class="legend" id="legend"></div>
+</div>
+
+<!-- ── Engine (do not edit) ─────────────── -->
+<script>
+const TOTAL    = PROJECT.totalDays;
+const p        = d => (d / TOTAL * 100).toFixed(4) + '%';
+const allTasks = [];
+const CYCLE    = { upcoming:'active', active:'done', done:'upcoming' };
+const totalTaskCount = PROJECT.phases.reduce((a,ph) => a + ph.tasks.length, 0);
+
+/* ── Page meta ── */
+document.getElementById('pageTitle').textContent = PROJECT.title;
+document.getElementById('pageMeta').textContent =
+  `${PROJECT.startLabel}  →  ${PROJECT.endLabel}  ·  ${PROJECT.phases.length} phases  ·  ${totalTaskCount} tasks`;
+
+/* ── Date header ticks ── */
+const hdr = document.getElementById('dateHeader');
+PROJECT.ticks.forEach(t => {
+  const el = document.createElement('div');
+  el.className = 'dt'; el.style.left = p(t.day);
+  el.innerHTML = `<div class="dt-line"></div><div class="dt-lbl">${t.label}</div>`;
+  hdr.appendChild(el);
+});
+
+/* ── Badge HTML ── */
+function badgeHTML(status) {
+  if (status === 'done')
+    return `<span class="tbadge" style="background:rgba(45,212,160,.12);color:#2dd4a0;border-color:rgba(45,212,160,.3)"><span class="bdot" style="background:#2dd4a0"></span>Complete</span>`;
+  if (status === 'active')
+    return `<span class="tbadge" style="background:rgba(245,166,35,.12);color:#f5a623;border-color:rgba(245,166,35,.3)"><span class="bdot" style="background:#f5a623"></span>In Progress</span>`;
+  return `<span class="tbadge" style="background:rgba(255,255,255,.04);color:#6b7280;border-color:rgba(255,255,255,.08)"><span class="bdot" style="background:#444a60"></span>Upcoming</span>`;
+}
+
+function barBg(color, s) {
+  if (s === 'done')   return `background:${color}30;border-color:${color}90;opacity:1`;
+  if (s === 'active') return `background:${color}20;border-color:${color}70;opacity:1`;
+  return `background:${color}18;border-color:${color}45;opacity:1`;
+}
+function fillW(s)      { return s==='done'?'100%':s==='active'?'30%':'0%'; }
+function fillBg(c, s)  { return s==='done'?c:s==='active'?c+'dd':c+'66'; }
+
+/* ── Build board ── */
+const body = document.getElementById('ganttBody');
+
+PROJECT.phases.forEach((ph, pi) => {
+  /* Phase header */
+  const phDiv = document.createElement('div');
+  phDiv.className = 'ph-hdr';
+  phDiv.style.cssText = `background:${ph.color}0a;border-bottom:1px solid rgba(255,255,255,.07)`;
+  phDiv.innerHTML = `
+    <span class="ph-dot" style="background:${ph.color}"></span>
+    <span class="ph-name" style="color:${ph.color}">${ph.title}</span>
+    <span class="ph-prog" id="ph-prog-${pi}" style="color:${ph.color};border-color:${ph.color}40;background:${ph.color}12">0/${ph.tasks.length}</span>
+    <span class="ph-range">${ph.range}</span>
+  `;
+  body.appendChild(phDiv);
+
+  /* Task rows */
+  ph.tasks.forEach((t, ti) => {
+    allTasks.push({ ...t, phaseColor: ph.color, phaseIdx: pi, phaseTitle: ph.title, phaseTaskCount: ph.tasks.length });
+
+    const row = document.createElement('div');
+    row.className = 'tr';
+    row.id = `row-${t.n}`;
+
+    const barW    = ((t.e - t.s) / TOTAL * 100).toFixed(3) + '%';
+    const delay   = (pi * ph.tasks.length + ti) * 0.07;
+    const isFirst = pi === 0 && ti === 0;
+    const isLast  = pi === PROJECT.phases.length - 1 && ti === ph.tasks.length - 1;
+
+    row.innerHTML = `
+      <div class="ti">
+        <div class="tn">${t.n}</div>
+        <div class="tw">
+          <div class="tname" id="name-${t.n}">${t.name}</div>
+          <div class="tmeta">
+            <span class="tts">${t.ts}</span>
+            <span id="badge-${t.n}">${badgeHTML(t.status)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="tl">
+        ${PROJECT.ticks.slice(1,-1).map(tk => `<div class="wk-sep" style="left:${p(tk.day)}"></div>`).join('')}
+        <div class="today-line" style="left:0%">
+          ${isFirst ? '<div class="today-lbl">Today</div>' : ''}
+        </div>
+        <div class="deadline-side">
+          ${isLast ? '<div class="deadline-lbl">Deadline</div>' : ''}
+        </div>
+        <div class="bar" id="bar-${t.n}"
+          style="left:${p(t.s)};width:${barW};${barBg(ph.color, t.status)};animation-delay:${delay}s">
+          <div class="bar-fill" id="fill-${t.n}"
+            style="width:0%;background:${fillBg(ph.color, t.status)}"></div>
+        </div>
+      </div>
+    `;
+
+    row.addEventListener('click', () => cycleTask(t.n));
+    body.appendChild(row);
+  });
+});
+
+/* Animate fills on load */
+setTimeout(() => {
+  allTasks.forEach(t => {
+    const f = document.getElementById('fill-' + t.n);
+    if (f) f.style.width = fillW(t.status);
+  });
+}, 400);
+
+/* ── Build legend ── */
+const legend = document.getElementById('legend');
+PROJECT.phases.forEach(ph => {
+  const li = document.createElement('div');
+  li.className = 'li';
+  li.innerHTML = `<span class="li-sq" style="background:${ph.color}"></span>${ph.title.split('—')[0].trim()}`;
+  legend.appendChild(li);
+});
+['<span style="display:inline-block;width:14px;height:2px;background:#f06060"></span>Today',
+ '<span style="display:inline-block;width:14px;height:0;border-top:2px dashed #f07050"></span>Deadline']
+.forEach(html => {
+  const li = document.createElement('div');
+  li.className = 'li'; li.innerHTML = html;
+  legend.appendChild(li);
+});
+
+/* ── Cycle status ── */
+function cycleTask(num) {
+  const task = allTasks.find(t => t.n === num);
+  if (!task) return;
+  task.status = CYCLE[task.status];
+
+  const badge  = document.getElementById('badge-'  + num);
+  const fill   = document.getElementById('fill-'   + num);
+  const bar    = document.getElementById('bar-'    + num);
+  const nameEl = document.getElementById('name-'   + num);
+
+  if (badge)  badge.innerHTML = badgeHTML(task.status);
+  if (fill)   { fill.style.width = fillW(task.status); fill.style.background = fillBg(task.phaseColor, task.status); }
+  if (bar)    bar.style.cssText = `left:${p(task.s)};width:${((task.e-task.s)/TOTAL*100).toFixed(3)}%;${barBg(task.phaseColor, task.status)};transform:translateY(-50%);animation:none`;
+  if (nameEl) nameEl.classList.toggle('done-strike', task.status === 'done');
+
+  /* Flash row */
+  const row = document.getElementById('row-' + num);
+  if (row) { row.style.background='rgba(255,255,255,.045)'; setTimeout(()=>row.style.background='',280); }
+
+  updateStats();
+}
+
+/* ── Reset ── */
+function resetAll() {
+  const initials = {};
+  PROJECT.phases.forEach(ph => ph.tasks.forEach(t => { initials[t.n] = t.status; }));
+  allTasks.forEach(t => {
+    t.status = initials[t.n] || 'upcoming';
+    const badge  = document.getElementById('badge-'  + t.n);
+    const fill   = document.getElementById('fill-'   + t.n);
+    const bar    = document.getElementById('bar-'    + t.n);
+    const nameEl = document.getElementById('name-'   + t.n);
+    if (badge)  badge.innerHTML = badgeHTML(t.status);
+    if (fill)   { fill.style.width = fillW(t.status); fill.style.background = fillBg(t.phaseColor, t.status); }
+    if (bar)    bar.style.cssText = `left:${p(t.s)};width:${((t.e-t.s)/TOTAL*100).toFixed(3)}%;${barBg(t.phaseColor,t.status)};transform:translateY(-50%);animation:none`;
+    if (nameEl) nameEl.classList.remove('done-strike');
+  });
+  updateStats();
+}
+
+/* ── Update stats ── */
+function updateStats() {
+  const done     = allTasks.filter(t => t.status === 'done').length;
+  const active   = allTasks.filter(t => t.status === 'active').length;
+  const pct      = Math.round((done / totalTaskCount) * 100);
+  const fp       = allTasks.find(t => t.status !== 'done');
+  const phIdx    = fp ? fp.phaseIdx : PROJECT.phases.length - 1;
+  const phName   = PROJECT.phases[phIdx]?.title?.split('—')[0]?.trim() || '—';
+
+  document.getElementById('s-done').innerHTML       = `${done}<span> / ${totalTaskCount}</span>`;
+  document.getElementById('s-done-sub').textContent = done === 0 ? 'No tasks done yet' : done === totalTaskCount ? 'All complete! 🎉' : `${done} task${done>1?'s':''} complete`;
+
+  document.getElementById('s-active').innerHTML     = `${active}<span> task${active!==1?'s':''}</span>`;
+  const at = allTasks.filter(t=>t.status==='active').map(t=>t.n);
+  document.getElementById('s-active-sub').textContent = at.length ? `Task${at.length>1?'s':''} ${at.join(', ')} active` : 'None active';
+
+  document.getElementById('s-phase').innerHTML      = `${phIdx+1}<span> of ${PROJECT.phases.length}</span>`;
+  document.getElementById('s-phase-sub').textContent = done === totalTaskCount ? 'All phases done' : phName;
+
+  document.getElementById('s-pct').innerHTML        = `${pct}<span>%</span>`;
+  document.getElementById('s-pct-sub').textContent  = pct===0?'Just started':pct===100?'Project complete!':pct>=50?'Over halfway!':'Making progress';
+
+  const ob = document.getElementById('overallBar');
+  ob.style.width      = pct + '%';
+  ob.style.background = pct===100?'#2dd4a0':pct>60?'#f5a623':'#4f9cf9';
+  document.getElementById('progLabel').textContent = `${done} / ${totalTaskCount} tasks complete`;
+
+  /* Phase progress badges */
+  PROJECT.phases.forEach((ph, pi) => {
+    const phDone = allTasks.filter(t => t.phaseIdx===pi && t.status==='done').length;
+    const el     = document.getElementById('ph-prog-' + pi);
+    if (!el) return;
+    el.textContent = `${phDone}/${ph.tasks.length}`;
+    if (phDone === ph.tasks.length) {
+      el.style.background = 'rgba(45,212,160,.15)'; el.style.color = '#2dd4a0'; el.style.borderColor = 'rgba(45,212,160,.35)';
+    } else {
+      el.style.background = `${ph.color}12`; el.style.color = ph.color; el.style.borderColor = `${ph.color}40`;
+    }
+  });
+
+  if (done === totalTaskCount) launchConfetti();
+}
+
+/* ── Confetti ── */
+function launchConfetti() {
+  const cols = ['#4f9cf9','#2dd4a0','#f5a623','#f07050','#a78bfa','#f06060'];
+  for (let i = 0; i < 55; i++) {
+    const el = document.createElement('div');
+    el.className = 'cp';
+    el.style.cssText = `left:${Math.random()*100}vw;top:-10px;background:${cols[i%cols.length]};animation-delay:${Math.random()*1.4}s;animation-duration:${2+Math.random()}s;transform:rotate(${Math.random()*360}deg)`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+}
+
+/* ── Initial render ── */
+updateStats();
+</script>
+</body>
+</html>
